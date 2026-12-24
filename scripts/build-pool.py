@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild movies.json: the N most-voted films released between 1910 and 1990, with all clue data.
+"""Rebuild movies.json: the N most-voted films released between 1910 and 2010, with all clue data.
 
 Run from the repo root:  python3 scripts/build-pool.py [--size 1500]
 
@@ -14,7 +14,8 @@ import argparse, datetime, json, os, sys, threading, time, urllib.error, urllib.
 from concurrent.futures import ThreadPoolExecutor
 
 API = 'https://api.themoviedb.org/3'
-DATE_FROM, DATE_TO = '1910-01-01', '1990-12-31'
+YEAR_FROM, YEAR_TO = 1910, 2010
+DATE_FROM, DATE_TO = f'{YEAR_FROM}-01-01', f'{YEAR_TO}-12-31'
 MAX_CAST = 8                  # billed actors kept per film (the game compares them all)
 MIN_RUNTIME = 45              # drops shorts, which make poor mystery films
 EXCLUDED_GENRES = '99|10770'  # documentary, TV movie (also re-checked on each film below)
@@ -77,16 +78,17 @@ def details(mid):
         return None
     date = m.get('release_date') or ''
     year = int(date[:4]) if date[:4].isdigit() else None
-    if year is None or not (1910 <= year <= 1990):
+    if year is None or not (YEAR_FROM <= year <= YEAR_TO):
         return None
     if (m.get('runtime') or 0) < MIN_RUNTIME:
         return None
     crew, cast = m['credits']['crew'], m['credits']['cast']
-    directors = []
+    directors, director_ids = [], []
     for p in crew:
-        if p.get('job') == 'Director' and p['name'] not in directors:
-            directors.append(p['name'])
-    actors = [p['name'] for p in sorted(cast, key=lambda p: p.get('order', 999))[:MAX_CAST]]
+        if p.get('job') == 'Director' and p['id'] not in director_ids:
+            directors.append(p['name']); director_ids.append(p['id'])
+    top = sorted(cast, key=lambda p: p.get('order', 999))[:MAX_CAST]
+    actors, actor_ids = [p['name'] for p in top], [p['id'] for p in top]
     if any(g['id'] in (99, 10770) for g in m.get('genres', [])):
         return None
     if not directors or len(actors) < 2 or not m.get('genres'):
@@ -101,9 +103,11 @@ def details(mid):
         'y': year,
         'g': [g['name'] for g in m['genres']],
         'd': directors,
+        'di': director_ids,
         'c': [c['iso_3166_1'] for c in m.get('production_countries', [])],
         'r': m['runtime'],
         'a': actors,
+        'ai': actor_ids,
         's': overview if len(overview) >= 80 else '',
         'b': backs[0]['file_path'] if backs else '',
         'p': m.get('poster_path') or '',
@@ -119,7 +123,7 @@ for f in results:
         films.append(f)
 films = films[:args.size]
 
-out = {'generated': datetime.date.today().isoformat(), 'from': 1910, 'to': 1990, 'count': len(films), 'movies': films}
+out = {'generated': datetime.date.today().isoformat(), 'from': YEAR_FROM, 'to': YEAR_TO, 'count': len(films), 'movies': films}
 with open(args.out, 'w') as fh:
     json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
 print(f'wrote {args.out}: {len(films)} films, {sum(1 for f in films if f["s"])} with synopsis, {sum(1 for f in films if f["b"])} with scene image, '

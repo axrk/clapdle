@@ -4,28 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clapdle</title>
-<meta name="description" content="Devinez le film mystère du jour parmi 1 500 classiques du cinéma, de 1910 à 1990.">
+<meta name="description" content="Devinez le film mystère du jour parmi 1 500 films cultes, de 1910 à 2010.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎬%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    --bg:#14121a; --panel:#1f1b29; --text:#eee9f7; --muted:#9a92b0; --line:#3a3350;
+    --bg:#14121a; --panel:#1f1b29; --text:#f4f0fb; --muted:#cbc4de; --line:#3a3350;
     --good:#2e9f5b; --part:#d29a1e; --bad:#b23a48; --accent:#e0a526; --on-accent:#1a1405;
   }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,sans-serif; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:17px/1.45 system-ui,sans-serif; }
   main { flex:1 0 auto; width:100%; max-width:1000px; margin:0 auto; padding:16px; }
   header { text-align:center; margin-bottom:12px; }
-  h1 { margin:0; font-size:60px; line-height:1.1; letter-spacing:1px; color:var(--accent); }
+  h1.logo { margin:0; display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1; }
+  .logo .clap { font-size:40px; display:inline-block; transform-origin:70% 80%; animation:clap 3.2s ease-in-out infinite; }
+  .logo .tiles { display:flex; gap:6px; padding:4px 0 8px; }
+  .logo i { font-style:normal; display:grid; place-items:center; width:54px; height:58px; border-radius:12px; color:#fff;
+    font:800 38px/1 ui-rounded,'SF Pro Rounded','Hiragino Maru Gothic ProN',Quicksand,'Nunito','Trebuchet MS',system-ui,sans-serif;
+    box-shadow:0 4px 0 rgba(0,0,0,.4), inset 0 -3px 0 rgba(0,0,0,.18); text-shadow:0 2px 0 rgba(0,0,0,.2); transition:transform .15s; }
+  .logo i:hover { transform:translateY(-4px) rotate(0deg) !important; }
+  .logo i:nth-child(1) { background:var(--good); transform:rotate(-4deg); }
+  .logo i:nth-child(2) { background:var(--part); color:#1a1405; text-shadow:none; transform:rotate(3deg); }
+  .logo i:nth-child(3) { background:var(--good); transform:rotate(-2deg); }
+  .logo i:nth-child(4) { background:var(--bad); transform:rotate(4deg); }
+  .logo i:nth-child(5) { background:var(--part); color:#1a1405; text-shadow:none; transform:rotate(-3deg); }
+  .logo i:nth-child(6) { background:var(--good); transform:rotate(2deg); }
+  .logo i:nth-child(7) { background:var(--bad); transform:rotate(-4deg); }
+  @keyframes clap { 0%,70%,100% { transform:rotate(0); } 78% { transform:rotate(-18deg); } 86% { transform:rotate(4deg); } 93% { transform:rotate(-8deg); } }
   .sub { color:var(--muted); margin:4px 0 0; }
   .games { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:16px 0 12px; }
   .tile { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:14px; padding:12px 8px 10px; font-weight:400; }
   .tile:hover { border-color:var(--line); }
   .tile.active { border-color:var(--accent); background:#262033; }
   .tile .ic { font-size:26px; line-height:1.1; }
-  .tile .nm { font-size:17px; font-weight:700; }
+  .tile .nm { font-size:19px; font-weight:700; }
   .tile.active .nm { color:var(--accent); }
-  .tile .ds { font-size:12px; color:var(--muted); }
-  .tile .st { margin-top:6px; font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; background:#14121a; color:var(--muted); }
+  .tile .ds { font-size:13.5px; color:var(--muted); }
+  .tile .st { margin-top:6px; font-size:12.5px; font-weight:600; padding:2px 9px; border-radius:999px; background:#14121a; color:var(--muted); }
   .tile .st.good { background:var(--good); color:#fff; } .tile .st.part { background:var(--part); color:#1a1405; } .tile .st.bad { background:var(--bad); color:#fff; }
   .seg { display:flex; width:max-content; margin:0 auto; background:var(--panel); border-radius:999px; padding:3px; }
   .seg button { background:transparent; color:var(--muted); border-radius:999px; padding:7px 18px; font-weight:600; }
@@ -33,46 +47,50 @@
   button { background:var(--accent); color:var(--on-accent); border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
   button.ghost { background:var(--panel); color:var(--text); font-weight:400; }
   button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .note { text-align:center; color:var(--muted); font-size:13px; margin:8px 0 4px; }
-  details.rules { max-width:620px; margin:12px auto; background:var(--panel); border-radius:12px; padding:10px 16px; color:var(--muted); font-size:14px; }
+  .note { text-align:center; color:var(--muted); font-size:15px; margin:8px 0 4px; }
+  details.rules { max-width:620px; margin:12px auto; background:var(--panel); border-radius:12px; padding:10px 16px; color:var(--muted); font-size:15.5px; }
   details.rules summary { cursor:pointer; color:var(--text); font-weight:600; }
   details.rules p { margin:8px 0; }
   details.rules ul { margin:6px 0 4px; padding-left:20px; }
   details.rules b { color:var(--text); }
   .legend { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-  .legend span { padding:2px 10px; border-radius:999px; color:#fff; font-size:12px; font-weight:600; }
+  .legend span { padding:2px 10px; border-radius:999px; color:#fff; font-size:13.5px; font-weight:600; }
   .legend .good { background:var(--good); } .legend .part { background:var(--part); color:#1a1405; } .legend .bad { background:var(--bad); }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
   .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:96px; }
-  .stat b { display:block; font-size:20px; }
-  .stat span { color:var(--muted); font-size:11px; text-transform:uppercase; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--muted); font-size:12.5px; text-transform:uppercase; }
   .art-frame { max-width:620px; margin:0 auto 12px; aspect-ratio:16/9; overflow:hidden; border-radius:12px; background:#0e0c13; position:relative; }
   .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:filter .6s ease, transform .6s ease; }
   .art-frame .missing { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); }
   .hints { max-width:620px; margin:0 auto 12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px; }
-  .hint { background:var(--panel); border-radius:8px; padding:7px 10px; font-size:14px; }
-  .hint small { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; }
+  .hint { background:var(--panel); border-radius:8px; padding:8px 12px; font-size:16px; }
+  .hint small { display:block; color:var(--muted); font-size:12px; text-transform:uppercase; }
   .hint.locked { opacity:.55; }
-  .syn { max-width:620px; margin:0 auto 12px; background:var(--panel); border-radius:12px; padding:16px 18px; font-size:17px; line-height:1.55; }
-  .syn .dots { display:block; margin-top:10px; color:var(--muted); font-size:12px; }
+  .syn { max-width:620px; margin:0 auto 12px; background:var(--panel); border-radius:12px; padding:16px 18px; font-size:18px; line-height:1.55; }
+  .syn .dots { display:block; margin-top:10px; color:var(--muted); font-size:14px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:0 auto 8px; max-width:620px; }
-  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:14.5px; font-weight:600; }
   .bar { display:flex; gap:8px; max-width:560px; margin:0 auto 12px; align-items:flex-start; }
   .search { position:relative; flex:1; }
-  input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; font-size:16px; }
+  input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; font-size:17px; }
   input:disabled { opacity:.5; }
   #sugg { position:absolute; left:0; right:0; top:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-top:4px; z-index:5; max-height:340px; overflow:auto; }
   #sugg div { padding:9px 14px; cursor:pointer; }
-  #sugg div small { color:var(--muted); }
+  #sugg div small { color:var(--muted); font-size:14px; }
   #sugg div:hover, #sugg div.sel { background:#2c2640; }
   #status { text-align:center; min-height:22px; color:var(--muted); margin-bottom:8px; }
   .scroll { overflow-x:auto; }
   .row { display:grid; grid-template-columns:minmax(150px,1.5fr) repeat(6,minmax(84px,1fr)); gap:6px; min-width:calc(150px + 6 * 90px); margin-bottom:6px; }
-  .head { color:var(--muted); font-size:12px; text-transform:uppercase; text-align:center; }
-  .cell { border-radius:8px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; font-weight:600; font-size:14px; overflow-wrap:anywhere; }
-  .cell::before { content:attr(data-label); display:none; font-size:10px; font-weight:400; text-transform:uppercase; opacity:.8; margin-bottom:2px; }
+  .head { color:var(--muted); font-size:13px; text-transform:uppercase; text-align:center; }
+  .cell { border-radius:8px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:62px; font-weight:600; font-size:15.5px; overflow-wrap:anywhere; }
+  .cell::before { content:attr(data-label); display:none; font-size:11.5px; font-weight:400; text-transform:uppercase; opacity:.8; margin-bottom:2px; }
   .cell.anim { animation:pop .35s both; }
-  .cell small { font-weight:400; opacity:.9; display:block; }
+  .cell.mix { background:#2a2438; gap:3px; }
+  .pill { display:block; padding:1px 9px; border-radius:999px; font-size:14px; line-height:1.4; }
+  .pill.good { background:var(--good); color:#fff; } .pill.part { background:var(--part); color:#1a1405; }
+  .cell .link { font-size:12.5px; font-weight:400; }
+  .cell small { font-weight:400; opacity:.95; display:block; font-size:13px; }
   .cell .hit { text-decoration:underline; text-underline-offset:2px; }
   .cell .arrow { font-size:18px; line-height:1; }
   .good { background:var(--good); } .part { background:var(--part); color:#1a1405; } .bad { background:var(--bad); }
@@ -82,10 +100,10 @@
   .end .verdict { font-size:18px; font-weight:700; }
   .end img { width:200px; max-width:60%; border-radius:10px; margin:12px 0 8px; }
   .end .title { font-size:20px; font-weight:700; }
-  .end .meta, .end .next { color:var(--muted); font-size:13px; }
+  .end .meta, .end .next { color:var(--muted); font-size:15px; }
   .end .meta a { color:var(--accent); }
   .end .btns { display:flex; gap:8px; justify-content:center; margin:12px 0 8px; flex-wrap:wrap; }
-  footer { flex-shrink:0; margin-top:32px; border-top:1px solid var(--line); background:#100e16; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); text-align:center; color:var(--muted); font-size:12px; line-height:1.6; }
+  footer { flex-shrink:0; margin-top:32px; border-top:1px solid var(--line); background:#100e16; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); text-align:center; color:var(--muted); font-size:14px; line-height:1.6; }
   footer p { max-width:620px; margin:0 auto; }
   footer p + p { margin-top:6px; }
   footer a { color:var(--muted); text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
@@ -93,7 +111,9 @@
   [hidden] { display:none !important; }
   @media (max-width:720px) {
     main { padding:12px; }
-    h1 { font-size:46px; }
+    .logo .clap { font-size:32px; }
+    .logo .tiles { gap:4px; }
+    .logo i { width:40px; height:44px; font-size:28px; border-radius:9px; }
     .stats { gap:6px; }
     .stat { min-width:0; flex:1 1 40%; padding:6px 8px; }
     .scroll { overflow-x:visible; }
@@ -107,14 +127,17 @@
     .tile .ds { display:none; }
     .tile .nm { font-size:15px; }
   }
-  @media (prefers-reduced-motion:reduce) { .cell.anim { animation:none; } .art-frame img { transition:none; } }
+  @media (prefers-reduced-motion:reduce) { .cell.anim, .logo .clap { animation:none; } .art-frame img { transition:none; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>🎬 Clapdle</h1>
-    <p class="sub">Devinez le film mystère parmi 1 500 classiques du cinéma, de 1910 à 1990.</p>
+    <h1 class="logo" aria-label="Clapdle">
+      <span class="clap" aria-hidden="true">🎬</span>
+      <span class="tiles" aria-hidden="true"><i>C</i><i>L</i><i>A</i><i>P</i><i>D</i><i>L</i><i>E</i></span>
+    </h1>
+    <p class="sub">Devinez le film mystère parmi 1 500 films cultes, de 1910 à 2010.</p>
   </header>
 
   <nav class="games" id="games" aria-label="Choisir un jeu"></nav>
@@ -158,7 +181,7 @@
 const IMG = 'https://image.tmdb.org/t/p/';
 const SITE = 'https://axrk.github.io/clapdle/';
 const START = '2026-12-24';                 // jour n°1
-const SCENE_LEVELS = 10, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
+const SCENE_START = 8, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
 const MODES = { daily:'Classique', scene:'Scène', synopsis:'Synopsis' };
 const GAMES = {
   daily:    { icon:'🧩', desc:'Comparez vos propositions' },
@@ -167,25 +190,26 @@ const GAMES = {
 };
 // Indices gratuits du mode Scène : (nombre d'erreurs requis, libellé, valeur)
 const SCENE_HINTS = [
-  [2, 'Pays', m => m.c.map(country).join(', ')],
-  [5, 'Décennie', m => `Années ${Math.floor(m.y / 10) * 10}`],
-  [8, 'Genres', m => m.g.join(', ')],
-  [11, 'Premier rôle', m => m.a[0]],
-  [14, 'Réalisateur', m => m.d.join(', ')]
+  [0, 'Pays', m => m.c.map(country).join(', ')],
+  [2, 'Décennie', m => `Années ${Math.floor(m.y / 10) * 10}`],
+  [5, 'Genres', m => m.g.join(', ')],
+  [8, 'Premier rôle', m => m.a[0]],
+  [11, 'Réalisateur', m => m.d.join(', ')]
 ];
 const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
 const RULES = {
   daily: () => `<p><b>But :</b> trouver le film mystère. Chaque proposition est comparée au film mystère, colonne par colonne. Les essais sont illimités.</p>
     <div class="legend"><span class="good">🟩 identique</span><span class="part">🟨 proche ou en partie</span><span class="bad">🟥 différent</span></div>
     <ul>
-      <li><b>Année</b> : 🟨 à 5 ans près. <b>Durée</b> : 🟩 à 5 min près, 🟨 à 20 min près.</li>
+      <li><b>Année</b> : 🟨 à 5 ans près. <b>Durée</b> : 🟩 à 10 min près, 🟨 à 20 min près.</li>
       <li>La flèche ↑ indique que le film mystère est plus récent (ou plus long), ↓ plus ancien (ou plus court).</li>
-      <li><b>Réalisateur, genres, pays</b> : comparés par éléments en commun.</li>
-      <li><b>Acteurs</b> : seuls ceux que les deux films ont en commun (parmi les 8 premiers rôles) s'affichent, en vert.</li>
+      <li><b>Genres, pays</b> : comparés par éléments en commun.</li>
+      <li><b>Réalisateur</b> : 🟩 le même. 🟨 lié : il a travaillé (réalisation, écriture, production ou rôle) sur un autre film avec le réalisateur mystère.</li>
+      <li><b>Acteurs</b> (8 premiers rôles de la proposition) : seuls ceux qui ont un lien avec le film mystère s'affichent. 🟩 il joue aussi dans le film mystère. 🟨 il a joué dans un autre film du réalisateur mystère.</li>
     </ul>`,
-  scene: () => `<p><b>But :</b> reconnaître le film à partir d'une image sans texte, d'abord très floue. Chaque erreur l'éclaircit : elle est nette après ${SCENE_LEVELS} erreurs, mais les essais restent illimités.</p>
+  scene: () => `<p><b>But :</b> reconnaître le film à partir d'une image sans texte, d'abord floue (${100 - SCENE_START * 10} % de netteté). Chaque erreur l'éclaircit de 10 % : elle est nette après ${SCENE_START} erreurs, mais les essais restent illimités.</p>
     <p><b>Indices gratuits</b> qui se débloquent au fil des erreurs :</p>
-    <ul>${SCENE_HINTS.map(([n, label]) => `<li>${label} : après ${n} erreurs</li>`).join('')}</ul>`,
+    <ul>${SCENE_HINTS.map(([n, label]) => `<li>${label} : ${n ? `après ${n} erreurs` : 'dès le départ'}</li>`).join('')}</ul>`,
   synopsis: () => `<p><b>But :</b> reconnaître le film à partir de son résumé. Chaque erreur en dévoile un peu plus (jusqu'à ${SYN_MAX} paliers). Les mots du titre sont remplacés par des ▮. Les essais sont illimités.</p>`
 };
 
@@ -227,7 +251,7 @@ let items = [], sel = -1;
 const KEY = (what, m) => `clapdle:v1:${what}:${m}`;
 
 // Jours dont le film est retiré : augmenter le numéro pour en tirer un autre. Les parties enregistrées pour l'ancien film sont ignorées.
-const DAILY_REROLLS = { '2026-12-24': 1 };
+const DAILY_REROLLS = {};
 function targetFor(m, day) {
   const r = DAILY_REROLLS[day] ? ':r' + DAILY_REROLLS[day] : '';
   if (m === 'scene') return sceneList[Math.floor(mulberry32(hash('clapdle-scene:' + day + r))() * sceneList.length)];
@@ -279,16 +303,34 @@ function setCls(a, b) {
   const B = new Set(b), inter = a.filter(x => B.has(x)).length;
   return inter === a.length && inter === b.length ? 'good' : inter ? 'part' : 'bad';
 }
+// Liens entre personnes (links.json) : un lien compte s'il passe par un film autre que la proposition et le film mystère.
+let links = { dd: {}, ad: {} };
+const other = (films, g, a) => !!films && films.some(f => f !== g.id && f !== a.id);
+function directorsLinked(g, a) {
+  return g.di.some(x => a.di.some(y => other(links.dd[x < y ? `${x}-${y}` : `${y}-${x}`], g, a)));
+}
+function actorLinked(id, a, g) {
+  const l = links.ad[id];
+  return !!l && a.di.some(y => other(l[y], g, a));
+}
 function compare(g, a) {
   const dy = a.y - g.y, dr = a.r - g.r;
-  const shared = g.a.filter(x => a.a.includes(x));
+  const sameDir = g.di.filter(x => a.di.includes(x)).length;
+  const dirLink = !sameDir && directorsLinked(g, a);
+  const pills = g.a.map((name, i) => {
+    const id = g.ai[i];
+    return a.ai.includes(id) ? { name, cls: 'good' } : actorLinked(id, a, g) ? { name, cls: 'part' } : null;
+  }).filter(Boolean);
+  const anyShared = pills.some(p => p.cls === 'good');
   return [
     { cls: !dy ? 'good' : Math.abs(dy) <= 5 ? 'part' : 'bad', html: `${g.y}${dy ? `<span class="arrow">${dy > 0 ? '↑' : '↓'}</span>` : ''}` },
     { cls: setCls(g.g, a.g), html: g.g.map(esc).join(', ') },
-    { cls: setCls(g.d, a.d), html: g.d.map(esc).join(', ') },
+    { cls: sameDir ? (sameDir === g.di.length && sameDir === a.di.length ? 'good' : 'part') : dirLink ? 'part' : 'bad',
+      html: g.d.map(esc).join(', ') + (dirLink ? '<small class="link">🔗 a travaillé avec le réalisateur mystère</small>' : '') },
     { cls: setCls(g.c, a.c), html: g.c.map(c => esc(country(c))).join(', ') },
-    { cls: Math.abs(dr) <= 5 ? 'good' : Math.abs(dr) <= 20 ? 'part' : 'bad', html: `${runtime(g.r)}${Math.abs(dr) > 5 ? `<span class="arrow">${dr > 0 ? '↑' : '↓'}</span>` : ''}` },
-    { cls: shared.length ? 'good' : 'bad', html: shared.length ? shared.map(esc).join('<br>') : 'Aucun' }
+    { cls: Math.abs(dr) <= 10 ? 'good' : Math.abs(dr) <= 20 ? 'part' : 'bad', html: `${runtime(g.r)}${Math.abs(dr) > 10 ? `<span class="arrow">${dr > 0 ? '↑' : '↓'}</span>` : ''}` },
+    pills.length ? { cls: anyShared ? 'good' : 'part', mix: true, html: pills.map(p => `<span class="pill ${p.cls}">${esc(p.name)}</span>`).join('') }
+                 : { cls: 'bad', html: 'Aucun' }
   ];
 }
 function rowEl(g, animate) {
@@ -296,7 +338,7 @@ function rowEl(g, animate) {
   const el = document.createElement('div');
   el.className = 'row';
   el.innerHTML = `<div class="cell name"><span>${esc(g.t)}</span>${g.o !== g.t ? `<small>${esc(g.o)}</small>` : ''}</div>` +
-    cells.map((c, i) => `<div class="cell ${c.cls}${animate ? ' anim' : ''}" data-label="${COLS[i]}" style="animation-delay:${i * 90}ms">${c.html}</div>`).join('');
+    cells.map((c, i) => `<div class="cell ${c.mix ? 'mix' : c.cls}${animate ? ' anim' : ''}" data-label="${COLS[i]}" style="animation-delay:${i * 90}ms">${c.html}</div>`).join('');
   return el;
 }
 
@@ -350,7 +392,7 @@ function render() {
   chips.hidden = !(mode === 'scene' || mode === 'synopsis');
 
   if (mode === 'scene') {
-    const level = done ? 0 : Math.max(0, SCENE_LEVELS - wrong);
+    const level = done ? 0 : Math.max(0, SCENE_START - wrong);
     let img = art.querySelector('img');
     if (!img || img.dataset.src !== target.b) {
       art.innerHTML = `<img alt="Image du film mystère" data-src="${esc(target.b)}" src="${IMG}w780${esc(target.b)}"><div class="missing" hidden>Image indisponible</div>`;
@@ -385,7 +427,7 @@ function render() {
 
   $('#q').disabled = done;
   $('#giveup').hidden = done || practice && !guesses.length;
-  setStatus(done ? '' : mode === 'scene' ? `Netteté : ${Math.round(wrong / SCENE_LEVELS * 100)} %` : mode === 'synopsis' ? '' : `Essai n°${guesses.length + 1}`);
+  setStatus(done ? '' : mode === 'scene' ? `Netteté : ${Math.min(100, 100 - SCENE_START * 10 + wrong * 10)} %` : mode === 'synopsis' ? '' : `Essai n°${guesses.length + 1}`);
   renderEnd();
 }
 let lastAnimated = 0;
@@ -551,9 +593,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ta
 /* ---------- démarrage ---------- */
 (async function init() {
   try {
-    const res = await fetch('movies.json');
+    const [res, lres] = await Promise.all([fetch('movies.json'), fetch('links.json').catch(() => null)]);
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
+    if (lres && lres.ok) links = await lres.json();
     movies = data.movies;
     for (const m of movies) { m.nt = norm(m.t); m.no = norm(m.o); byId.set(m.id, m); }
     sceneList = movies.filter(m => m.b).slice(0, SCENE_POOL);
