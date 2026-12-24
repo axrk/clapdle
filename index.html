@@ -33,6 +33,10 @@
   .art-frame { max-width:620px; margin:0 auto 12px; aspect-ratio:16/9; overflow:hidden; border-radius:12px; background:#0e0c13; position:relative; }
   .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:filter .6s ease, transform .6s ease; }
   .art-frame .missing { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); }
+  .hints { max-width:620px; margin:0 auto 12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px; }
+  .hint { background:var(--panel); border-radius:8px; padding:7px 10px; font-size:14px; }
+  .hint small { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; }
+  .hint.locked { opacity:.55; }
   .syn { max-width:620px; margin:0 auto 12px; background:var(--panel); border-radius:12px; padding:16px 18px; font-size:17px; line-height:1.55; }
   .syn .dots { display:block; margin-top:10px; color:var(--muted); font-size:12px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:0 auto 8px; max-width:620px; }
@@ -99,11 +103,12 @@
     <summary>Comment jouer ?</summary>
     <p>Proposez un film : chaque indice est comparé au film mystère. 🟩 identique, 🟨 proche ou en commun, 🟥 différent.</p>
     <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres et pays se comparent par éléments en commun. Acteurs : seuls ceux que les deux films ont en commun s'affichent (parmi les 8 premiers rôles), en vert.</p>
-    <p>En mode Scène, l'image s'éclaircit à chaque erreur. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
+    <p>En mode Scène, l'image s'éclaircit à chaque erreur et des indices (décennie, genres, pays, premier rôle, réalisateur, forme du titre) se débloquent. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
   </details>
 
   <div class="stats" id="stats"></div>
   <div class="art-frame" id="art" hidden></div>
+  <div class="hints" id="hints" hidden></div>
   <div class="syn" id="syn" hidden></div>
   <div class="chips" id="chips"></div>
 
@@ -137,6 +142,16 @@ const SUBS = {
   scene:'Une image du film, de plus en plus nette à chaque erreur.',
   synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.'
 };
+// Indices gratuits du mode Scène : (nombre d'erreurs requis, libellé, valeur)
+const titleShape = t => t.replace(/[\p{L}\p{N}]/gu, '▮');
+const SCENE_HINTS = [
+  [0, 'Décennie', m => `Années ${Math.floor(m.y / 10) * 10}`],
+  [0, 'Genres', m => m.g.join(', ')],
+  [2, 'Pays', m => m.c.map(country).join(', ')],
+  [4, 'Premier rôle', m => m.a[0]],
+  [6, 'Réalisateur', m => m.d.join(', ')],
+  [8, 'Forme du titre', m => titleShape(m.t)]
+];
 const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
 
 const $ = s => document.querySelector(s);
@@ -271,6 +286,7 @@ function render() {
   const wrong = wrongCount();
   const art = $('#art'), syn = $('#syn'), grid = $('#grid'), chips = $('#chips');
   art.hidden = mode !== 'scene';
+  $('#hints').hidden = mode !== 'scene' || done;
   syn.hidden = mode !== 'synopsis';
   grid.hidden = mode !== 'daily';
   chips.hidden = !(mode === 'scene' || mode === 'synopsis');
@@ -285,6 +301,11 @@ function render() {
     }
     img.style.filter = level ? `blur(${level * 5}px)` : 'none';
     img.style.transform = level ? `scale(${1 + level * 0.024})` : 'none';
+  }
+  if (mode === 'scene' && !done) {
+    $('#hints').innerHTML = SCENE_HINTS.map(([need, label, val]) => need <= wrong
+      ? `<div class="hint"><small>${label}</small>${esc(val(target))}</div>`
+      : `<div class="hint locked"><small>${label}</small>🔒 dans ${need - wrong} erreur${need - wrong > 1 ? 's' : ''}</div>`).join('');
   }
   if (mode === 'synopsis') {
     const shown = done ? target.s : steps[Math.min(wrong, steps.length - 1)];
