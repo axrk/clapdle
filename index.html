@@ -103,7 +103,7 @@
     <summary>Comment jouer ?</summary>
     <p>Proposez un film : chaque indice est comparé au film mystère. 🟩 identique, 🟨 proche ou en commun, 🟥 différent.</p>
     <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres et pays se comparent par éléments en commun. Acteurs : seuls ceux que les deux films ont en commun s'affichent (parmi les 8 premiers rôles), en vert.</p>
-    <p>En mode Scène, l'image s'éclaircit à chaque erreur et des indices (décennie, genres, pays, premier rôle, réalisateur, forme du titre) se débloquent. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
+    <p>En mode Scène, l'image s'éclaircit à chaque erreur et des indices (pays, décennie, genres, premier rôle, réalisateur) se débloquent tous les 3 échecs environ. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
   </details>
 
   <div class="stats" id="stats"></div>
@@ -143,14 +143,12 @@ const SUBS = {
   synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.'
 };
 // Indices gratuits du mode Scène : (nombre d'erreurs requis, libellé, valeur)
-const titleShape = t => t.replace(/[\p{L}\p{N}]/gu, '▮');
 const SCENE_HINTS = [
-  [0, 'Décennie', m => `Années ${Math.floor(m.y / 10) * 10}`],
-  [0, 'Genres', m => m.g.join(', ')],
   [2, 'Pays', m => m.c.map(country).join(', ')],
-  [4, 'Premier rôle', m => m.a[0]],
-  [6, 'Réalisateur', m => m.d.join(', ')],
-  [8, 'Forme du titre', m => titleShape(m.t)]
+  [5, 'Décennie', m => `Années ${Math.floor(m.y / 10) * 10}`],
+  [8, 'Genres', m => m.g.join(', ')],
+  [11, 'Premier rôle', m => m.a[0]],
+  [14, 'Réalisateur', m => m.d.join(', ')]
 ];
 const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
 
