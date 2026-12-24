@@ -351,7 +351,7 @@ function renderEnd() {
     </div>
     ${practice ? '' : '<div class="next">Prochain film dans <b id="cd"></b></div>'}
   </div>`;
-  if (practice) $('#again').onclick = () => startRound();
+  if (practice) $('#again').onclick = () => startRound(true);
   else {
     $('#share').onclick = share;
     const tick = () => { const cd = $('#cd'); if (cd) cd.textContent = untilNext(); if (todayKey() !== roundDay) startRound(); };
@@ -380,15 +380,23 @@ async function share() {
 
 /* ---------- partie ---------- */
 function save() {
-  if (practice) return;
-  store.set(KEY('round', mode), { day: roundDay, id: target.id, guesses, done, won });
+  store.set(KEY(practice ? 'practice-round' : 'round', mode), { day: roundDay, id: target.id, guesses, done, won });
 }
-function startRound() {
+function startRound(fresh = false) {
   roundDay = todayKey();
   lastAnimated = 0;
   if (practice) {
-    target = randomMovie(mode, target && target.id);
-    guesses = []; done = false; won = false;
+    // chaque mode garde sa partie d'entraînement en cours, même quand on change de mode ou qu'on recharge
+    const saved = fresh ? null : store.get(KEY('practice-round', mode), null);
+    if (saved && byId.has(saved.id) && saved.guesses.every(id => byId.has(id))) {
+      target = byId.get(saved.id);
+      ({ guesses, done, won } = saved);
+      lastAnimated = guesses.length;
+    } else {
+      target = randomMovie(mode, target && target.id);
+      guesses = []; done = false; won = false;
+      save();
+    }
   } else {
     target = targetFor(mode, roundDay);
     const saved = store.get(KEY('round', mode), null);
