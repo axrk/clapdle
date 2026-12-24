@@ -4,13 +4,18 @@ Un jeu de devinette façon Wordle sur le cinéma, en français. Un film mystère
 
 Jouer : https://axrk.github.io/clapdle/
 
-## Modes
+## Jeux et formats
 
-- **Quotidien** : un film par jour, identique pour tous, changement à minuit (heure de Paris).
-- **Entraînement** : parties illimitées dans chacun des trois modes (Classique, Scène, Synopsis), hors statistiques.
+Trois jeux, chacun jouable en deux formats.
+
+- **Classique** : comparez chaque proposition au film mystère (année, genres, réalisateur, pays, durée, acteurs en commun parmi les 8 premiers rôles).
 - **Scène** : une image du film sans texte, floutée sur 10 niveaux. Chaque erreur l'éclaircit. Des indices gratuits se débloquent aux erreurs 2, 5, 8, 11 et 14 : pays, décennie, genres, premier rôle, réalisateur.
 - **Synopsis** : le résumé en français, révélé par paliers à chaque erreur. Les mots du titre sont masqués.
-- **Indices** : année, genres, réalisateur, pays, durée, et acteurs en commun (parmi les 8 premiers rôles de chaque film, affichés en vert).
+
+Formats :
+
+- **Quotidien** : un film par jour et par jeu, identique pour tous, changement à minuit (heure de Paris). Statistiques et série par jeu.
+- **Entraînement** : parties illimitées, hors statistiques. Chaque jeu garde sa partie en cours.
 
 ## Architecture
 

@@ -17,15 +17,31 @@
   header { text-align:center; margin-bottom:12px; }
   h1 { margin:0; font-size:34px; letter-spacing:1px; color:var(--accent); }
   .sub { color:var(--muted); margin:4px 0 0; }
-  .modes { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:14px 0 6px; }
+  .games { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:16px 0 12px; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; background:var(--panel); color:var(--text); border:2px solid transparent; border-radius:14px; padding:12px 8px 10px; font-weight:400; }
+  .tile:hover { border-color:var(--line); }
+  .tile.active { border-color:var(--accent); background:#262033; }
+  .tile .ic { font-size:26px; line-height:1.1; }
+  .tile .nm { font-size:17px; font-weight:700; }
+  .tile.active .nm { color:var(--accent); }
+  .tile .ds { font-size:12px; color:var(--muted); }
+  .tile .st { margin-top:6px; font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; background:#14121a; color:var(--muted); }
+  .tile .st.good { background:var(--good); color:#fff; } .tile .st.part { background:var(--part); color:#1a1405; } .tile .st.bad { background:var(--bad); color:#fff; }
+  .seg { display:flex; width:max-content; margin:0 auto; background:var(--panel); border-radius:999px; padding:3px; }
+  .seg button { background:transparent; color:var(--muted); border-radius:999px; padding:7px 18px; font-weight:600; }
+  .seg button.active { background:var(--accent); color:var(--on-accent); }
   button { background:var(--accent); color:var(--on-accent); border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
   button.ghost { background:var(--panel); color:var(--text); font-weight:400; }
-  button.active { outline:2px solid var(--accent); outline-offset:1px; background:var(--panel); color:var(--accent); }
   button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .note { text-align:center; color:var(--muted); font-size:13px; margin:0 0 8px; }
-  details.how { max-width:620px; margin:0 auto 10px; color:var(--muted); font-size:13px; }
-  details.how summary { cursor:pointer; text-align:center; }
-  details.how p { margin:8px 0; }
+  .note { text-align:center; color:var(--muted); font-size:13px; margin:8px 0 4px; }
+  details.rules { max-width:620px; margin:12px auto; background:var(--panel); border-radius:12px; padding:10px 16px; color:var(--muted); font-size:14px; }
+  details.rules summary { cursor:pointer; color:var(--text); font-weight:600; }
+  details.rules p { margin:8px 0; }
+  details.rules ul { margin:6px 0 4px; padding-left:20px; }
+  details.rules b { color:var(--text); }
+  .legend { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .legend span { padding:2px 10px; border-radius:999px; color:#fff; font-size:12px; font-weight:600; }
+  .legend .good { background:var(--good); } .legend .part { background:var(--part); color:#1a1405; } .legend .bad { background:var(--bad); }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
   .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:96px; }
   .stat b { display:block; font-size:20px; }
@@ -83,6 +99,10 @@
     .name { grid-column:1/-1; }
     .cell::before { display:block; }
     .syn { font-size:16px; }
+    .games { gap:6px; }
+    .tile { padding:10px 4px 8px; }
+    .tile .ds { display:none; }
+    .tile .nm { font-size:15px; }
   }
   @media (prefers-reduced-motion:reduce) { .cell.anim { animation:none; } .art-frame img { transition:none; } }
 </style>
@@ -91,19 +111,18 @@
 <main>
   <header>
     <h1>🎬 Clapdle</h1>
-    <p class="sub" id="sub"></p>
-    <nav class="modes" id="modes" aria-label="Type de jeu"></nav>
-    <nav class="modes" id="formats" aria-label="Format"></nav>
-    <p class="note" id="note"></p>
+    <p class="sub">Devinez le film mystère parmi 1 500 classiques du cinéma, de 1910 à 1990.</p>
   </header>
+
+  <nav class="games" id="games" aria-label="Choisir un jeu"></nav>
+  <div class="seg" id="formats" role="group" aria-label="Format de partie"></div>
+  <p class="note" id="note"></p>
 
   <div id="end"></div>
 
-  <details class="how">
-    <summary>Comment jouer ?</summary>
-    <p>Proposez un film : chaque indice est comparé au film mystère. 🟩 identique, 🟨 proche ou en commun, 🟥 différent.</p>
-    <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres et pays se comparent par éléments en commun. Acteurs : seuls ceux que les deux films ont en commun s'affichent (parmi les 8 premiers rôles), en vert.</p>
-    <p>En mode Scène, l'image s'éclaircit à chaque erreur et des indices (pays, décennie, genres, premier rôle, réalisateur) se débloquent tous les 3 échecs environ. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
+  <details class="rules" id="rules" open>
+    <summary id="rules-title"></summary>
+    <div id="rules-body"></div>
   </details>
 
   <div class="stats" id="stats"></div>
@@ -137,10 +156,10 @@ const SITE = 'https://axrk.github.io/clapdle/';
 const START = '2026-12-24';                 // jour n°1
 const SCENE_LEVELS = 10, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
 const MODES = { daily:'Classique', scene:'Scène', synopsis:'Synopsis' };
-const SUBS = {
-  daily:'Devinez le film mystère parmi 1 500 classiques sortis entre 1910 et 1990.',
-  scene:'Une image du film, de plus en plus nette à chaque erreur.',
-  synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.'
+const GAMES = {
+  daily:    { icon:'🧩', desc:'Comparez vos propositions' },
+  scene:    { icon:'🖼️', desc:'Une image qui se précise' },
+  synopsis: { icon:'📜', desc:'Un résumé qui se dévoile' }
 };
 // Indices gratuits du mode Scène : (nombre d'erreurs requis, libellé, valeur)
 const SCENE_HINTS = [
@@ -151,6 +170,20 @@ const SCENE_HINTS = [
   [14, 'Réalisateur', m => m.d.join(', ')]
 ];
 const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
+const RULES = {
+  daily: () => `<p><b>But :</b> trouver le film mystère. Chaque proposition est comparée au film mystère, colonne par colonne. Les essais sont illimités.</p>
+    <div class="legend"><span class="good">🟩 identique</span><span class="part">🟨 proche ou en partie</span><span class="bad">🟥 différent</span></div>
+    <ul>
+      <li><b>Année</b> : 🟨 à 5 ans près. <b>Durée</b> : 🟩 à 5 min près, 🟨 à 20 min près.</li>
+      <li>La flèche ↑ indique que le film mystère est plus récent (ou plus long), ↓ plus ancien (ou plus court).</li>
+      <li><b>Réalisateur, genres, pays</b> : comparés par éléments en commun.</li>
+      <li><b>Acteurs</b> : seuls ceux que les deux films ont en commun (parmi les 8 premiers rôles) s'affichent, en vert.</li>
+    </ul>`,
+  scene: () => `<p><b>But :</b> reconnaître le film à partir d'une image sans texte, d'abord très floue. Chaque erreur l'éclaircit : elle est nette après ${SCENE_LEVELS} erreurs, mais les essais restent illimités.</p>
+    <p><b>Indices gratuits</b> qui se débloquent au fil des erreurs :</p>
+    <ul>${SCENE_HINTS.map(([n, label]) => `<li>${label} : après ${n} erreurs</li>`).join('')}</ul>`,
+  synopsis: () => `<p><b>But :</b> reconnaître le film à partir de son résumé. Chaque erreur en dévoile un peu plus (jusqu'à ${SYN_MAX} paliers). Les mots du titre sont remplacés par des ▮. Les essais sont illimités.</p>`
+};
 
 const $ = s => document.querySelector(s);
 const store = {
@@ -272,13 +305,32 @@ function renderStats() {
     .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
 }
 
+/* ---------- sélection du jeu et du format ---------- */
+function tileStatus(k) {
+  const saved = store.get(KEY(practice ? 'practice-round' : 'round', k), null);
+  const n = saved && (practice || saved.day === todayKey()) ? saved.guesses.length : 0;
+  if (!saved || !n && !saved.done) return practice ? ['Nouvelle partie', ''] : ['À jouer', ''];
+  if (saved.done) return saved.won ? [practice ? '✓ Trouvé' : `✓ ${n} essai${n > 1 ? 's' : ''}`, 'good'] : ['✗ Raté', 'bad'];
+  return [`En cours · ${n}`, 'part'];
+}
+function renderPicker() {
+  $('#games').innerHTML = Object.entries(MODES).map(([k, name]) => {
+    const [txt, cls] = tileStatus(k);
+    return `<button class="tile${k === mode ? ' active' : ''}" data-mode="${k}" aria-pressed="${k === mode}">
+      <span class="ic">${GAMES[k].icon}</span><span class="nm">${name}</span><span class="ds">${GAMES[k].desc}</span><span class="st ${cls}">${txt}</span></button>`;
+  }).join('');
+  $('#formats').innerHTML = [[false, '📅 Quotidien'], [true, '🔁 Entraînement']]
+    .map(([p, v]) => `<button class="${p === practice ? 'active' : ''}" data-practice="${p}" aria-pressed="${p === practice}">${v}</button>`).join('');
+  $('#note').textContent = practice ? 'Parties illimitées, sans statistiques. Chaque jeu garde sa partie en cours.'
+    : `Film du jour n°${dayNumber(roundDay)} · le prochain arrive à minuit (heure de Paris)`;
+  $('#rules-title').textContent = `Règles · ${MODES[mode]}`;
+  $('#rules-body').innerHTML = RULES[mode]();
+}
+
 /* ---------- rendu ---------- */
 function wrongCount() { return guesses.filter(id => id !== target.id).length; }
 function render() {
-  $('#sub').textContent = SUBS[mode];
-  $('#note').textContent = practice ? 'Entraînement : parties illimitées, sans statistiques.' : `Film n°${dayNumber(roundDay)} · nouveau film chaque jour à minuit (heure de Paris)`;
-  $('#modes').innerHTML = Object.entries(MODES).map(([k, v]) => `<button class="${k === mode ? 'active' : 'ghost'}" data-mode="${k}" aria-pressed="${k === mode}">${v}</button>`).join('');
-  $('#formats').innerHTML = [[false, 'Quotidien'], [true, 'Entraînement']].map(([p, v]) => `<button class="${p === practice ? 'active' : 'ghost'}" data-practice="${p}" aria-pressed="${p === practice}">${v}</button>`).join('');
+  renderPicker();
   renderStats();
 
   const wrong = wrongCount();
@@ -466,7 +518,7 @@ q.addEventListener('keydown', e => {
 sugg.addEventListener('mousedown', e => { const el = e.target.closest('[data-i]'); if (el) { e.preventDefault(); pick(items[+el.dataset.i]); } });
 document.addEventListener('click', e => { if (!e.target.closest('.search')) closeSugg(); });
 
-$('#modes').addEventListener('click', e => {
+$('#games').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]');
   if (!b || b.dataset.mode === mode) return;
   mode = b.dataset.mode;
@@ -480,6 +532,8 @@ $('#formats').addEventListener('click', e => {
   store.set('clapdle:v1:practice', practice);
   startRound();
 });
+$('#rules').open = store.get('clapdle:v1:rules-open', true) !== false;
+$('#rules').addEventListener('toggle', () => store.set('clapdle:v1:rules-open', $('#rules').open));
 $('#giveup').addEventListener('click', () => {
   if (!practice && !confirm('Abandonner et révéler le film ? Votre série sera remise à zéro.')) return;
   finish(false);
