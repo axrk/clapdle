@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Rebuild movies.json: the N most-voted films released between 1910 and 2010, with all clue data.
 
-Run from the repo root:  python3 scripts/build-pool.py [--size 1500]
+Run from the repo root:  python3 scripts/build-pool.py [--size 1500] [--max-recent 0.45]
+
+Films released from 2000 on are capped at --max-recent of the pool (they would otherwise be well over half of it,
+since recent films collect the most votes). The remaining slots go to the most-voted older films.
 
 Needs TMDB_API_KEY (v3 key) in the environment or in a .env file at the repo root.
 The browser never calls TMDB's API: everything the game needs is written to movies.json.
@@ -15,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 API = 'https://api.themoviedb.org/3'
 YEAR_FROM, YEAR_TO = 1910, 2010
+RECENT_FROM = 2000            # films from this year on count towards the --max-recent cap
 DATE_FROM, DATE_TO = f'{YEAR_FROM}-01-01', f'{YEAR_TO}-12-31'
 MAX_CAST = 8                  # billed actors kept per film (the game compares them all)
 MIN_RUNTIME = 45              # drops shorts, which make poor mystery films
@@ -22,6 +26,7 @@ EXCLUDED_GENRES = '99|10770'  # documentary, TV movie (also re-checked on each f
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--size', type=int, default=1500, help='number of films to keep')
+ap.add_argument('--max-recent', type=float, default=0.45, help=f'max share of films released from {RECENT_FROM} on')
 ap.add_argument('--out', default='movies.json')
 args = ap.parse_args()
 
@@ -57,19 +62,25 @@ def get(path, **params):
                 raise
             time.sleep(3 * 2 ** attempt)
 
-# 1. discover: most-voted films of the period (over-fetch, filters below drop some)
-want = int(args.size * 1.35)
-ids, page = [], 1
-while len(ids) < want:
-    d = get('/discover/movie', language='fr-FR', sort_by='vote_count.desc', include_adult='false', include_video='false',
-            without_genres=EXCLUDED_GENRES, page=page,
-            **{'primary_release_date.gte': DATE_FROM, 'primary_release_date.lte': DATE_TO})
-    if not d or not d.get('results'):
-        break
-    ids += [m['id'] for m in d['results'] if m['id'] not in ids]
-    page += 1
-ids = ids[:want]
-print(f'discovered {len(ids)} candidates ({page - 1} pages)', flush=True)
+# 1. discover: most-voted films of a date range (over-fetch, the filters below drop some)
+def discover(date_from, date_to, want):
+    ids, page = [], 1
+    while len(ids) < want:
+        d = get('/discover/movie', language='fr-FR', sort_by='vote_count.desc', include_adult='false', include_video='false',
+                without_genres=EXCLUDED_GENRES, page=page,
+                **{'primary_release_date.gte': date_from, 'primary_release_date.lte': date_to})
+        if not d or not d.get('results'):
+            break
+        ids += [m['id'] for m in d['results'] if m['id'] not in ids]
+        page += 1
+    return ids[:want]
+
+n_recent = int(args.size * args.max_recent)
+n_old = args.size - n_recent
+old_ids = discover(DATE_FROM, f'{RECENT_FROM - 1}-12-31', int(n_old * 1.4))
+new_ids = discover(f'{RECENT_FROM}-01-01', DATE_TO, int(n_recent * 1.6))
+print(f'discovered {len(old_ids)} older and {len(new_ids)} recent candidates', flush=True)
+ids = old_ids + new_ids
 
 # 2. details: credits + textless backdrops, in French
 def details(mid):
@@ -115,13 +126,17 @@ def details(mid):
     }
 
 with ThreadPoolExecutor(6) as ex:
-    results = list(ex.map(details, ids))   # keeps discovery order (= vote_count desc)
-films, seen = [], set()
+    results = list(ex.map(details, ids))   # keeps discovery order (= vote_count desc inside each range)
+old, recent, seen = [], [], set()
 for f in results:
     if f and (f['t'], f['y']) not in seen:
         seen.add((f['t'], f['y']))
-        films.append(f)
-films = films[:args.size]
+        (recent if f['y'] >= RECENT_FROM else old).append(f)
+films = old[:n_old] + recent[:n_recent]
+if len(films) < args.size:                  # not enough older films: top up with recent ones, but never past the cap
+    films += recent[n_recent:args.size - len(films) + n_recent][:max(0, int(args.size * args.max_recent) - n_recent)]
+films.sort(key=lambda f: f['v'], reverse=True)   # most-voted first: the game's popularity order
+print(f'kept {sum(1 for f in films if f["y"] < RECENT_FROM)} older and {sum(1 for f in films if f["y"] >= RECENT_FROM)} recent films', flush=True)
 
 out = {'generated': datetime.date.today().isoformat(), 'from': YEAR_FROM, 'to': YEAR_TO, 'count': len(films), 'movies': films}
 with open(args.out, 'w') as fh:

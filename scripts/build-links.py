@@ -57,7 +57,7 @@ movies = data['movies']
 directors = {i for m in movies for i in m['di']}
 actors = {i for m in movies for i in m['ai']}
 people = sorted(directors | actors)
-print(f'{len(directors)} directors, {len(actors)} actors, {len(people)} people to fetch', flush=True)
+print(f'{len(directors)} directors, {len(actors)} actors, {len(people)} people', flush=True)
 
 done = [0]
 def fetch(pid):
@@ -82,16 +82,18 @@ def fetch(pid):
     with lock:
         done[0] += 1
         if done[0] % 500 == 0:
-            print(f'  {done[0]}/{len(people)}', flush=True)
+            print(f'  {done[0]} fetched', flush=True)
     return pid, {'acted': acted, 'directed': directed, 'creative': creative}
 
 CACHE = '.links-cache.json'
-if '--use-cache' in sys.argv and os.path.exists(CACHE):
+film = {}
+if os.path.exists(CACHE):                     # filmographies already fetched on a previous run are reused
     film = {int(k): {kk: set(vv) for kk, vv in v.items()} for k, v in json.load(open(CACHE)).items()}
-    print('using cached filmographies', flush=True)
-else:
+missing = [p for p in people if p not in film]
+print(f'{len(film)} cached, {len(missing)} to fetch', flush=True)
+if missing:
     with ThreadPoolExecutor(8) as ex:
-        film = dict(ex.map(fetch, people))
+        film.update(dict(ex.map(fetch, missing)))
     json.dump({k: {kk: sorted(vv) for kk, vv in v.items()} for k, v in film.items()}, open(CACHE, 'w'))
 
 # films with a crowd of pool directors are noise (anthologies, tributes, ceremonies)

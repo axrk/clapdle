@@ -42,9 +42,9 @@ python3 scripts/build-pool.py --size 1500
 python3 scripts/build-links.py
 ```
 
-`build-links.py` produit `links.json` (collaborations entre réalisateurs, acteurs ayant joué pour un réalisateur) à partir des filmographies TMDB. Il fait plusieurs milliers d'appels et prend quelques minutes.
+`build-links.py` produit `links.json` (collaborations entre réalisateurs, acteurs ayant joué pour un réalisateur) à partir des filmographies TMDB. Il fait plusieurs milliers d'appels et prend quelques minutes ; les filmographies déjà récupérées sont réutilisées (cache local `.links-cache.json`, ignoré par git).
 
-Le script prend les films les plus votés sortis entre 1910 et 2010 (hors documentaires et téléfilms, 45 min minimum). Le film du jour dépend de cette liste : la régénérer change les films des jours à venir. À faire rarement.
+Le script prend les films les plus votés sortis entre 1910 et 2010 (hors documentaires et téléfilms, 45 min minimum). Les films de 2000 à 2010 sont plafonnés à 45 % du pool (`--max-recent 0.45`) : sans plafond, ils en représenteraient plus de la moitié, car les films récents cumulent le plus de votes. Les places restantes vont aux films plus anciens les plus votés. Le film du jour dépend de cette liste : la régénérer change les films des jours à venir. À faire rarement.
 
 ## Tirage des films
 
