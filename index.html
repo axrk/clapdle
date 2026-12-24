@@ -236,8 +236,26 @@ function untilNext() {
 /* ---------- tirage déterministe ---------- */
 function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-// Les films sont triés du plus voté au moins voté : l'indice i est tiré avec un poids ~ 1/sqrt(i).
-const weightedIndex = (u, n) => Math.min(n - 1, Math.floor(n * u * u));
+// Tirage pondéré. Les films sont triés du plus voté au moins voté : le film d'indice i pèse ~ 1/sqrt(i+1)
+// (les plus connus reviennent plus souvent). Un second facteur rééquilibre les époques : chaque film pèse
+// 1 / (nombre de films de sa décennie) ^ ERA_POWER. À 0, aucun rééquilibrage ; à 1, toutes les décennies sont
+// à égalité (les rares films anciens reviendraient alors très souvent). 2000 à 2010 forment une seule tranche.
+const ERA_POWER = 0.6;
+const eraOf = m => Math.min(Math.floor(m.y / 10) * 10, 2000);
+function makePicker(list, popular) {
+  const count = {};
+  for (const m of list) count[eraOf(m)] = (count[eraOf(m)] || 0) + 1;
+  const cum = [];
+  let total = 0;
+  list.forEach((m, i) => { total += (popular ? 1 / Math.sqrt(i + 1) : 1) / Math.pow(count[eraOf(m)], ERA_POWER); cum.push(total); });
+  return u => {
+    const x = u * total;
+    let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < x) lo = mid + 1; else hi = mid; }
+    return list[lo];
+  };
+}
+let pickClassic, pickScene, pickSynopsis;
 
 /* ---------- état ---------- */
 let movies = [], byId = new Map(), sceneList = [], synList = [];
@@ -254,17 +272,17 @@ const KEY = (what, m) => `clapdle:v1:${what}:${m}`;
 const DAILY_REROLLS = {};
 function targetFor(m, day) {
   const r = DAILY_REROLLS[day] ? ':r' + DAILY_REROLLS[day] : '';
-  if (m === 'scene') return sceneList[Math.floor(mulberry32(hash('clapdle-scene:' + day + r))() * sceneList.length)];
-  if (m === 'synopsis') return synList[Math.floor(mulberry32(hash('clapdle-syn:' + day + r))() * synList.length)];
-  return movies[weightedIndex(mulberry32(hash('clapdle:' + day + r))(), movies.length)];
+  if (m === 'scene') return pickScene(mulberry32(hash('clapdle-scene:' + day + r))());
+  if (m === 'synopsis') return pickSynopsis(mulberry32(hash('clapdle-syn:' + day + r))());
+  return pickClassic(mulberry32(hash('clapdle:' + day + r))());
 }
 function randomMovie(m, excludeId) {
-  const list = m === 'scene' ? sceneList : m === 'synopsis' ? synList : movies;
+  const pick = m === 'scene' ? pickScene : m === 'synopsis' ? pickSynopsis : pickClassic;
   for (let i = 0; i < 5; i++) {
-    const c = m === 'daily' ? list[weightedIndex(Math.random(), list.length)] : list[Math.floor(Math.random() * list.length)];
+    const c = pick(Math.random());
     if (c.id !== excludeId) return c;
   }
-  return list[0];
+  return pick(0);
 }
 
 /* ---------- synopsis : masquage du titre et paliers ---------- */
@@ -601,6 +619,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ta
     for (const m of movies) { m.nt = norm(m.t); m.no = norm(m.o); byId.set(m.id, m); }
     sceneList = movies.filter(m => m.b).slice(0, SCENE_POOL);
     synList = movies.filter(m => m.s).slice(0, SYN_POOL);
+    pickClassic = makePicker(movies, true);
+    pickScene = makePicker(sceneList, false);
+    pickSynopsis = makePicker(synList, false);
     q.disabled = false;
     startRound();
   } catch (e) {

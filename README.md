@@ -46,4 +46,8 @@ python3 scripts/build-links.py
 
 Le script prend les films les plus votés sortis entre 1910 et 2010 (hors documentaires et téléfilms, 45 min minimum). Le film du jour dépend de cette liste : la régénérer change les films des jours à venir. À faire rarement.
 
+## Tirage des films
+
+Le film du jour et les parties d'entraînement sont tirés avec une pondération : les films les plus votés reviennent plus souvent, et un second facteur rééquilibre les époques (`ERA_POWER` dans `index.html`, 0,6 par défaut). Sans lui, près de 60 % des tirages viendraient de 2000-2010, qui forment plus de la moitié du pool. Avec 0,6, ils tombent à environ 32 %, contre 22 % pour les années 90 et 10 % pour les films d'avant 1950. À 0, plus de rééquilibrage ; à 1, toutes les décennies à égalité.
+
 Le film du jour est calculé dans le navigateur : quelqu'un qui lit le code peut le deviner à l'avance.
