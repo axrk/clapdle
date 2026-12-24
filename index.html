@@ -88,15 +88,18 @@
   <header>
     <h1>🎬 Clapdle</h1>
     <p class="sub" id="sub"></p>
-    <nav class="modes" id="modes" aria-label="Modes de jeu"></nav>
+    <nav class="modes" id="modes" aria-label="Type de jeu"></nav>
+    <nav class="modes" id="formats" aria-label="Format"></nav>
     <p class="note" id="note"></p>
   </header>
+
+  <div id="end"></div>
 
   <details class="how">
     <summary>Comment jouer ?</summary>
     <p>Proposez un film : chaque indice est comparé au film mystère. 🟩 identique, 🟨 proche ou en commun, 🟥 différent.</p>
-    <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres, pays et acteurs principaux se comparent par éléments en commun.</p>
-    <p>En mode Scène, l'image s'éclaircit à chaque erreur. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris.</p>
+    <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres et pays se comparent par éléments en commun. Acteurs : seuls ceux que les deux films ont en commun s'affichent (parmi les 8 premiers rôles), en vert.</p>
+    <p>En mode Scène, l'image s'éclaircit à chaque erreur. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris. L'Entraînement donne des parties illimitées dans chaque mode, sans statistiques.</p>
   </details>
 
   <div class="stats" id="stats"></div>
@@ -114,7 +117,6 @@
   <div id="status" role="status" aria-live="polite">Chargement des films…</div>
 
   <div class="scroll"><div id="grid"></div></div>
-  <div id="end"></div>
 
   <footer>
     Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.<br>
@@ -129,12 +131,11 @@ const IMG = 'https://image.tmdb.org/t/p/';
 const SITE = 'https://axrk.github.io/clapdle/';
 const START = '2026-12-24';                 // jour n°1
 const SCENE_LEVELS = 20, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
-const MODES = { daily:'Quotidien', scene:'Scène', synopsis:'Synopsis', practice:'Entraînement' };
+const MODES = { daily:'Classique', scene:'Scène', synopsis:'Synopsis' };
 const SUBS = {
   daily:'Devinez le film mystère parmi 1 500 classiques sortis entre 1910 et 1990.',
   scene:'Une image du film, de plus en plus nette à chaque erreur.',
-  synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.',
-  practice:'Parties illimitées, sans statistiques.'
+  synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.'
 };
 const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
 
@@ -167,6 +168,8 @@ const weightedIndex = (u, n) => Math.min(n - 1, Math.floor(n * u * u));
 /* ---------- état ---------- */
 let movies = [], byId = new Map(), sceneList = [], synList = [];
 let mode = store.get('clapdle:v1:mode', 'daily');
+let practice = store.get('clapdle:v1:practice', false) === true;
+if (mode === 'practice') { mode = 'daily'; practice = true; }   // ancien format
 if (!MODES[mode]) mode = 'daily';
 let target = null, guesses = [], done = false, won = false, steps = [], roundDay = '';
 let items = [], sel = -1;
@@ -178,12 +181,13 @@ function targetFor(m, day) {
   if (m === 'synopsis') return synList[Math.floor(mulberry32(hash('clapdle-syn:' + day))() * synList.length)];
   return movies[weightedIndex(mulberry32(hash('clapdle:' + day))(), movies.length)];
 }
-function randomMovie(excludeId) {
+function randomMovie(m, excludeId) {
+  const list = m === 'scene' ? sceneList : m === 'synopsis' ? synList : movies;
   for (let i = 0; i < 5; i++) {
-    const m = movies[weightedIndex(Math.random(), movies.length)];
-    if (m.id !== excludeId) return m;
+    const c = m === 'daily' ? list[weightedIndex(Math.random(), list.length)] : list[Math.floor(Math.random() * list.length)];
+    if (c.id !== excludeId) return c;
   }
-  return movies[0];
+  return list[0];
 }
 
 /* ---------- synopsis : masquage du titre et paliers ---------- */
@@ -231,8 +235,7 @@ function compare(g, a) {
     { cls: setCls(g.d, a.d), html: g.d.map(esc).join(', ') },
     { cls: setCls(g.c, a.c), html: g.c.map(c => esc(country(c))).join(', ') },
     { cls: Math.abs(dr) <= 5 ? 'good' : Math.abs(dr) <= 20 ? 'part' : 'bad', html: `${runtime(g.r)}${Math.abs(dr) > 5 ? `<span class="arrow">${dr > 0 ? '↑' : '↓'}</span>` : ''}` },
-    { cls: shared.length && shared.length === a.a.length ? 'good' : shared.length ? 'part' : 'bad',
-      html: g.a.map(x => shared.includes(x) ? `<span class="hit">${esc(x)}</span>` : esc(x)).join('<br>') }
+    { cls: shared.length ? 'good' : 'bad', html: shared.length ? shared.map(esc).join('<br>') : 'Aucun' }
   ];
 }
 function rowEl(g, animate) {
@@ -248,8 +251,8 @@ function rowEl(g, animate) {
 const emptyStats = () => ({ played:0, wins:0, total:0, streak:0, best:0, last:'' });
 function renderStats() {
   const box = $('#stats');
-  box.hidden = mode === 'practice';
-  if (mode === 'practice') return;
+  box.hidden = practice;
+  if (practice) return;
   const s = store.get(KEY('stats', mode), emptyStats()), day = todayKey();
   const streak = s.last === day || s.last === dayOffset(day, -1) ? s.streak : 0;
   box.innerHTML = [['Victoires', s.wins], ['Essais moy.', s.wins ? (s.total / s.wins).toFixed(1) : '–'], ['Série', streak], ['Meilleure série', s.best]]
@@ -260,15 +263,16 @@ function renderStats() {
 function wrongCount() { return guesses.filter(id => id !== target.id).length; }
 function render() {
   $('#sub').textContent = SUBS[mode];
-  $('#note').textContent = mode === 'practice' ? '' : `Film n°${dayNumber(roundDay)} · nouveau film chaque jour à minuit (heure de Paris)`;
+  $('#note').textContent = practice ? 'Entraînement : parties illimitées, sans statistiques.' : `Film n°${dayNumber(roundDay)} · nouveau film chaque jour à minuit (heure de Paris)`;
   $('#modes').innerHTML = Object.entries(MODES).map(([k, v]) => `<button class="${k === mode ? 'active' : 'ghost'}" data-mode="${k}" aria-pressed="${k === mode}">${v}</button>`).join('');
+  $('#formats').innerHTML = [[false, 'Quotidien'], [true, 'Entraînement']].map(([p, v]) => `<button class="${p === practice ? 'active' : 'ghost'}" data-practice="${p}" aria-pressed="${p === practice}">${v}</button>`).join('');
   renderStats();
 
   const wrong = wrongCount();
   const art = $('#art'), syn = $('#syn'), grid = $('#grid'), chips = $('#chips');
   art.hidden = mode !== 'scene';
   syn.hidden = mode !== 'synopsis';
-  grid.hidden = !(mode === 'daily' || mode === 'practice');
+  grid.hidden = mode !== 'daily';
   chips.hidden = !(mode === 'scene' || mode === 'synopsis');
 
   if (mode === 'scene') {
@@ -290,7 +294,7 @@ function render() {
   if (mode === 'scene' || mode === 'synopsis') {
     chips.innerHTML = guesses.filter(id => id !== target.id).map(id => `<span class="chip">${esc(byId.get(id).t)}</span>`).join('');
   }
-  if (mode === 'daily' || mode === 'practice') {
+  if (mode === 'daily') {
     grid.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'row head';
@@ -301,7 +305,7 @@ function render() {
   }
 
   $('#q').disabled = done;
-  $('#giveup').hidden = done || mode === 'practice' && !guesses.length;
+  $('#giveup').hidden = done || practice && !guesses.length;
   setStatus(done ? '' : mode === 'scene' ? `Netteté : ${Math.round(wrong / SCENE_LEVELS * 100)} %` : mode === 'synopsis' ? '' : `Essai n°${guesses.length + 1}`);
   renderEnd();
 }
@@ -322,11 +326,11 @@ function renderEnd() {
     <div class="meta">${target.o !== target.t ? esc(target.o) + ' · ' : ''}${target.y} · de ${target.d.map(esc).join(', ')} ·
       <a href="https://www.themoviedb.org/movie/${target.id}?language=fr-FR" target="_blank" rel="noopener">Fiche TMDB</a></div>
     <div class="btns">
-      ${mode === 'practice' ? '<button id="again">Nouvelle partie</button>' : '<button id="share">Copier le résultat</button>'}
+      ${practice ? '<button id="again">Nouvelle partie</button>' : '<button id="share">Copier le résultat</button>'}
     </div>
-    ${mode === 'practice' ? '' : '<div class="next">Prochain film dans <b id="cd"></b></div>'}
+    ${practice ? '' : '<div class="next">Prochain film dans <b id="cd"></b></div>'}
   </div>`;
-  if (mode === 'practice') $('#again').onclick = () => startRound();
+  if (practice) $('#again').onclick = () => startRound();
   else {
     $('#share').onclick = share;
     const tick = () => { const cd = $('#cd'); if (cd) cd.textContent = untilNext(); if (todayKey() !== roundDay) startRound(); };
@@ -355,14 +359,14 @@ async function share() {
 
 /* ---------- partie ---------- */
 function save() {
-  if (mode === 'practice') return;
+  if (practice) return;
   store.set(KEY('round', mode), { day: roundDay, id: target.id, guesses, done, won });
 }
 function startRound() {
   roundDay = todayKey();
   lastAnimated = 0;
-  if (mode === 'practice') {
-    target = randomMovie(target && target.id);
+  if (practice) {
+    target = randomMovie(mode, target && target.id);
     guesses = []; done = false; won = false;
   } else {
     target = targetFor(mode, roundDay);
@@ -378,7 +382,7 @@ function startRound() {
 }
 function finish(didWin) {
   done = true; won = didWin;
-  if (mode !== 'practice') {
+  if (!practice) {
     const s = store.get(KEY('stats', mode), emptyStats());
     s.played++;
     if (didWin) {
@@ -442,11 +446,18 @@ $('#modes').addEventListener('click', e => {
   store.set('clapdle:v1:mode', mode);
   startRound();
 });
+$('#formats').addEventListener('click', e => {
+  const b = e.target.closest('[data-practice]');
+  if (!b || (b.dataset.practice === 'true') === practice) return;
+  practice = b.dataset.practice === 'true';
+  store.set('clapdle:v1:practice', practice);
+  startRound();
+});
 $('#giveup').addEventListener('click', () => {
-  if (mode !== 'practice' && !confirm('Abandonner et révéler le film ? Votre série sera remise à zéro.')) return;
+  if (!practice && !confirm('Abandonner et révéler le film ? Votre série sera remise à zéro.')) return;
   finish(false);
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && target && mode !== 'practice' && todayKey() !== roundDay) startRound(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && target && !practice && todayKey() !== roundDay) startRound(); });
 
 /* ---------- démarrage ---------- */
 (async function init() {

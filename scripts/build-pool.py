@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 API = 'https://api.themoviedb.org/3'
 DATE_FROM, DATE_TO = '1910-01-01', '1990-12-31'
+MAX_CAST = 8                  # billed actors kept per film (the game compares them all)
 MIN_RUNTIME = 45              # drops shorts, which make poor mystery films
 EXCLUDED_GENRES = '99|10770'  # documentary, TV movie (also re-checked on each film below)
 
@@ -85,7 +86,7 @@ def details(mid):
     for p in crew:
         if p.get('job') == 'Director' and p['name'] not in directors:
             directors.append(p['name'])
-    actors = [p['name'] for p in sorted(cast, key=lambda p: p.get('order', 999))[:3]]
+    actors = [p['name'] for p in sorted(cast, key=lambda p: p.get('order', 999))[:MAX_CAST]]
     if any(g['id'] in (99, 10770) for g in m.get('genres', [])):
         return None
     if not directors or len(actors) < 2 or not m.get('genres'):
