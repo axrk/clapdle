@@ -222,10 +222,13 @@ let items = [], sel = -1;
 
 const KEY = (what, m) => `clapdle:v1:${what}:${m}`;
 
+// Jours dont le film est retiré : augmenter le numéro pour en tirer un autre. Les parties enregistrées pour l'ancien film sont ignorées.
+const DAILY_REROLLS = { '2026-12-24': 1 };
 function targetFor(m, day) {
-  if (m === 'scene') return sceneList[Math.floor(mulberry32(hash('clapdle-scene:' + day))() * sceneList.length)];
-  if (m === 'synopsis') return synList[Math.floor(mulberry32(hash('clapdle-syn:' + day))() * synList.length)];
-  return movies[weightedIndex(mulberry32(hash('clapdle:' + day))(), movies.length)];
+  const r = DAILY_REROLLS[day] ? ':r' + DAILY_REROLLS[day] : '';
+  if (m === 'scene') return sceneList[Math.floor(mulberry32(hash('clapdle-scene:' + day + r))() * sceneList.length)];
+  if (m === 'synopsis') return synList[Math.floor(mulberry32(hash('clapdle-syn:' + day + r))() * synList.length)];
+  return movies[weightedIndex(mulberry32(hash('clapdle:' + day + r))(), movies.length)];
 }
 function randomMovie(m, excludeId) {
   const list = m === 'scene' ? sceneList : m === 'synopsis' ? synList : movies;
@@ -307,8 +310,9 @@ function renderStats() {
 
 /* ---------- sélection du jeu et du format ---------- */
 function tileStatus(k) {
-  const saved = store.get(KEY(practice ? 'practice-round' : 'round', k), null);
-  const n = saved && (practice || saved.day === todayKey()) ? saved.guesses.length : 0;
+  let saved = store.get(KEY(practice ? 'practice-round' : 'round', k), null);
+  if (saved && !practice && (saved.day !== todayKey() || saved.id !== targetFor(k, saved.day).id)) saved = null;   // ancienne partie ou film retiré
+  const n = saved ? saved.guesses.length : 0;
   if (!saved || !n && !saved.done) return practice ? ['Nouvelle partie', ''] : ['À jouer', ''];
   if (saved.done) return saved.won ? [practice ? '✓ Trouvé' : `✓ ${n} essai${n > 1 ? 's' : ''}`, 'good'] : ['✗ Raté', 'bad'];
   return [`En cours · ${n}`, 'part'];
