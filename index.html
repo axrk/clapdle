@@ -4,22 +4,466 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clapdle</title>
+<meta name="description" content="Devinez le film mystère du jour parmi 1 500 classiques du cinéma, de 1910 à 1990.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎬%3C/text%3E%3C/svg%3E">
 <style>
-  :root { --bg:#14121a; --panel:#1f1b29; --text:#eee9f7; --muted:#9a92b0; --accent:#e0a526; }
+  :root {
+    --bg:#14121a; --panel:#1f1b29; --text:#eee9f7; --muted:#9a92b0; --line:#3a3350;
+    --good:#2e9f5b; --part:#d29a1e; --bad:#b23a48; --accent:#e0a526; --on-accent:#1a1405;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
-  main { max-width:520px; padding:24px; text-align:center; }
-  h1 { margin:0 0 8px; font-size:40px; letter-spacing:1px; color:var(--accent); }
-  p { color:var(--muted); }
-  small { display:block; margin-top:32px; font-size:12px; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  header { text-align:center; margin-bottom:12px; }
+  h1 { margin:0; font-size:34px; letter-spacing:1px; color:var(--accent); }
+  .sub { color:var(--muted); margin:4px 0 0; }
+  .modes { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:14px 0 6px; }
+  button { background:var(--accent); color:var(--on-accent); border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:var(--panel); color:var(--text); font-weight:400; }
+  button.active { outline:2px solid var(--accent); outline-offset:1px; background:var(--panel); color:var(--accent); }
+  button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .note { text-align:center; color:var(--muted); font-size:13px; margin:0 0 8px; }
+  details.how { max-width:620px; margin:0 auto 10px; color:var(--muted); font-size:13px; }
+  details.how summary { cursor:pointer; text-align:center; }
+  details.how p { margin:8px 0; }
+  .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+  .stat { background:var(--panel); border-radius:10px; padding:6px 14px; text-align:center; min-width:96px; }
+  .stat b { display:block; font-size:20px; }
+  .stat span { color:var(--muted); font-size:11px; text-transform:uppercase; }
+  .art-frame { max-width:620px; margin:0 auto 12px; aspect-ratio:16/9; overflow:hidden; border-radius:12px; background:#0e0c13; position:relative; }
+  .art-frame img { width:100%; height:100%; object-fit:cover; display:block; transition:filter .6s ease, transform .6s ease; }
+  .art-frame .missing { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); }
+  .syn { max-width:620px; margin:0 auto 12px; background:var(--panel); border-radius:12px; padding:16px 18px; font-size:17px; line-height:1.55; }
+  .syn .dots { display:block; margin-top:10px; color:var(--muted); font-size:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:0 auto 8px; max-width:620px; }
+  .chip { background:var(--bad); padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+  .bar { display:flex; gap:8px; max-width:560px; margin:0 auto 12px; align-items:flex-start; }
+  .search { position:relative; flex:1; }
+  input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; font-size:16px; }
+  input:disabled { opacity:.5; }
+  #sugg { position:absolute; left:0; right:0; top:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-top:4px; z-index:5; max-height:340px; overflow:auto; }
+  #sugg div { padding:9px 14px; cursor:pointer; }
+  #sugg div small { color:var(--muted); }
+  #sugg div:hover, #sugg div.sel { background:#2c2640; }
+  #status { text-align:center; min-height:22px; color:var(--muted); margin-bottom:8px; }
+  .scroll { overflow-x:auto; }
+  .row { display:grid; grid-template-columns:minmax(150px,1.5fr) repeat(6,minmax(84px,1fr)); gap:6px; min-width:calc(150px + 6 * 90px); margin-bottom:6px; }
+  .head { color:var(--muted); font-size:12px; text-transform:uppercase; text-align:center; }
+  .cell { border-radius:8px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:58px; font-weight:600; font-size:14px; overflow-wrap:anywhere; }
+  .cell::before { content:attr(data-label); display:none; font-size:10px; font-weight:400; text-transform:uppercase; opacity:.8; margin-bottom:2px; }
+  .cell.anim { animation:pop .35s both; }
+  .cell small { font-weight:400; opacity:.9; display:block; }
+  .cell .hit { text-decoration:underline; text-underline-offset:2px; }
+  .cell .arrow { font-size:18px; line-height:1; }
+  .good { background:var(--good); } .part { background:var(--part); color:#1a1405; } .bad { background:var(--bad); }
+  .name { background:var(--panel); align-items:flex-start; text-align:left; padding-left:10px; }
+  @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+  .end { background:var(--panel); border-radius:12px; padding:16px; text-align:center; margin:16px auto; max-width:460px; }
+  .end .verdict { font-size:18px; font-weight:700; }
+  .end img { width:200px; max-width:60%; border-radius:10px; margin:12px 0 8px; }
+  .end .title { font-size:20px; font-weight:700; }
+  .end .meta, .end .next { color:var(--muted); font-size:13px; }
+  .end .meta a { color:var(--accent); }
+  .end .btns { display:flex; gap:8px; justify-content:center; margin:12px 0 8px; flex-wrap:wrap; }
+  footer { text-align:center; color:var(--muted); font-size:12px; margin:28px 0 8px; }
+  footer a { color:var(--muted); }
+  [hidden] { display:none !important; }
+  @media (max-width:720px) {
+    main { padding:12px; }
+    h1 { font-size:28px; }
+    .stats { gap:6px; }
+    .stat { min-width:0; flex:1 1 40%; padding:6px 8px; }
+    .scroll { overflow-x:visible; }
+    .head { display:none; }
+    .row:not(.head) { min-width:0; grid-template-columns:repeat(3,1fr); padding:8px; background:#18151f; border-radius:12px; margin-bottom:10px; }
+    .name { grid-column:1/-1; }
+    .cell::before { display:block; }
+    .syn { font-size:16px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .cell.anim { animation:none; } .art-frame img { transition:none; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>🎬 Clapdle</h1>
-  <p>Devinez le film mystère du jour parmi les classiques du cinéma de 1910 à 1990.</p>
-  <p>Le jeu arrive bientôt.</p>
-  <small>Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</small>
+  <header>
+    <h1>🎬 Clapdle</h1>
+    <p class="sub" id="sub"></p>
+    <nav class="modes" id="modes" aria-label="Modes de jeu"></nav>
+    <p class="note" id="note"></p>
+  </header>
+
+  <details class="how">
+    <summary>Comment jouer ?</summary>
+    <p>Proposez un film : chaque indice est comparé au film mystère. 🟩 identique, 🟨 proche ou en commun, 🟥 différent.</p>
+    <p>Année : 🟨 à 5 ans près. Durée : 🟩 à 5 min près, 🟨 à 20 min près. ↑ signifie que le film mystère est plus récent ou plus long, ↓ plus ancien ou plus court. Réalisateur, genres, pays et acteurs principaux se comparent par éléments en commun.</p>
+    <p>En mode Scène, l'image s'éclaircit à chaque erreur. En mode Synopsis, le résumé se dévoile (le titre est masqué). Le film du jour change à minuit, heure de Paris.</p>
+  </details>
+
+  <div class="stats" id="stats"></div>
+  <div class="art-frame" id="art" hidden></div>
+  <div class="syn" id="syn" hidden></div>
+  <div class="chips" id="chips"></div>
+
+  <div class="bar">
+    <div class="search">
+      <input id="q" type="text" placeholder="Titre d'un film (français ou original)…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Titre du film" disabled>
+      <div id="sugg" hidden role="listbox"></div>
+    </div>
+    <button class="ghost" id="giveup" hidden>Abandonner</button>
+  </div>
+  <div id="status" role="status" aria-live="polite">Chargement des films…</div>
+
+  <div class="scroll"><div id="grid"></div></div>
+  <div id="end"></div>
+
+  <footer>
+    Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.<br>
+    Données et images : <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>.
+    <a href="https://github.com/axrk/clapdle" target="_blank" rel="noopener">Code source</a>
+  </footer>
 </main>
+
+<script>
+'use strict';
+const IMG = 'https://image.tmdb.org/t/p/';
+const SITE = 'https://axrk.github.io/clapdle/';
+const START = '2026-12-24';                 // jour n°1
+const SCENE_LEVELS = 20, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
+const MODES = { daily:'Quotidien', scene:'Scène', synopsis:'Synopsis', practice:'Entraînement' };
+const SUBS = {
+  daily:'Devinez le film mystère parmi 1 500 classiques sortis entre 1910 et 1990.',
+  scene:'Une image du film, de plus en plus nette à chaque erreur.',
+  synopsis:'Le résumé se dévoile peu à peu à chaque erreur. Le titre est masqué.',
+  practice:'Parties illimitées, sans statistiques.'
+};
+const COLS = ['Année', 'Genres', 'Réalisateur', 'Pays', 'Durée', 'Acteurs'];
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
+const pad = n => String(n).padStart(2, '0');
+
+/* ---------- dates (le jour change à minuit, heure de Paris) ---------- */
+const todayKey = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(new Date());
+const dayOffset = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
+const dayNumber = k => Math.round((Date.parse(k) - Date.parse(START)) / 864e5) + 1;
+function untilNext() {
+  const p = new Intl.DateTimeFormat('fr-FR', { timeZone:'Europe/Paris', hour:'numeric', minute:'numeric', second:'numeric', hourCycle:'h23' }).formatToParts(new Date());
+  const g = t => +p.find(x => x.type === t).value;
+  const s = 86400 - (g('hour') * 3600 + g('minute') * 60 + g('second'));
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+}
+
+/* ---------- tirage déterministe ---------- */
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Les films sont triés du plus voté au moins voté : l'indice i est tiré avec un poids ~ 1/sqrt(i).
+const weightedIndex = (u, n) => Math.min(n - 1, Math.floor(n * u * u));
+
+/* ---------- état ---------- */
+let movies = [], byId = new Map(), sceneList = [], synList = [];
+let mode = store.get('clapdle:v1:mode', 'daily');
+if (!MODES[mode]) mode = 'daily';
+let target = null, guesses = [], done = false, won = false, steps = [], roundDay = '';
+let items = [], sel = -1;
+
+const KEY = (what, m) => `clapdle:v1:${what}:${m}`;
+
+function targetFor(m, day) {
+  if (m === 'scene') return sceneList[Math.floor(mulberry32(hash('clapdle-scene:' + day))() * sceneList.length)];
+  if (m === 'synopsis') return synList[Math.floor(mulberry32(hash('clapdle-syn:' + day))() * synList.length)];
+  return movies[weightedIndex(mulberry32(hash('clapdle:' + day))(), movies.length)];
+}
+function randomMovie(excludeId) {
+  for (let i = 0; i < 5; i++) {
+    const m = movies[weightedIndex(Math.random(), movies.length)];
+    if (m.id !== excludeId) return m;
+  }
+  return movies[0];
+}
+
+/* ---------- synopsis : masquage du titre et paliers ---------- */
+function maskTitle(text, m) {
+  const words = new Set();
+  for (const t of [m.t, m.o]) for (const w of norm(t).split(' ')) if (w.length >= 4) words.add(w);
+  return text.replace(/[\p{L}\p{N}]+/gu, tok => {
+    const n = norm(tok);
+    return words.has(n) || words.has(n.replace(/s$/, '')) ? '▮'.repeat(Math.min(tok.length, 8)) : tok;
+  });
+}
+function buildSteps(m) {
+  const text = maskTitle(m.s, m).replace(/\s+/g, ' ').trim();
+  const sents = text.split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«"“(])/);
+  let parts;
+  if (sents.length >= 5) {
+    parts = sents.slice();
+    while (parts.length > SYN_MAX) parts.splice(parts.length - 2, 2, parts[parts.length - 2] + ' ' + parts[parts.length - 1]);
+  } else {
+    // résumé court : paliers cumulés à 30, 45, 60, 75, 90 puis 100 % des mots
+    const words = text.split(' '), cuts = [0, .3, .45, .6, .75, .9, 1].map(f => Math.round(words.length * f));
+    parts = cuts.slice(1).map((end, k) => words.slice(cuts[k], end).join(' '));
+  }
+  const out = [];
+  let acc = '';
+  for (const p of parts) { acc = acc ? acc + ' ' + p : p; out.push(acc); }
+  return out;
+}
+
+/* ---------- comparaison des indices ---------- */
+const dn = (() => { try { return new Intl.DisplayNames(['fr'], { type:'region' }); } catch { return null; } })();
+const OLD_COUNTRIES = { SU:'URSS', DD:'Allemagne de l’Est', YU:'Yougoslavie', CS:'Tchécoslovaquie', XC:'Tchécoslovaquie' };
+function country(c) { if (OLD_COUNTRIES[c]) return OLD_COUNTRIES[c]; try { return dn ? dn.of(c) : c; } catch { return c; } }
+function runtime(r) { const h = Math.floor(r / 60), m = r % 60; return h ? (m ? `${h} h ${pad(m)}` : `${h} h`) : `${m} min`; }
+function setCls(a, b) {
+  const B = new Set(b), inter = a.filter(x => B.has(x)).length;
+  return inter === a.length && inter === b.length ? 'good' : inter ? 'part' : 'bad';
+}
+function compare(g, a) {
+  const dy = a.y - g.y, dr = a.r - g.r;
+  const shared = g.a.filter(x => a.a.includes(x));
+  return [
+    { cls: !dy ? 'good' : Math.abs(dy) <= 5 ? 'part' : 'bad', html: `${g.y}${dy ? `<span class="arrow">${dy > 0 ? '↑' : '↓'}</span>` : ''}` },
+    { cls: setCls(g.g, a.g), html: g.g.map(esc).join(', ') },
+    { cls: setCls(g.d, a.d), html: g.d.map(esc).join(', ') },
+    { cls: setCls(g.c, a.c), html: g.c.map(c => esc(country(c))).join(', ') },
+    { cls: Math.abs(dr) <= 5 ? 'good' : Math.abs(dr) <= 20 ? 'part' : 'bad', html: `${runtime(g.r)}${Math.abs(dr) > 5 ? `<span class="arrow">${dr > 0 ? '↑' : '↓'}</span>` : ''}` },
+    { cls: shared.length && shared.length === a.a.length ? 'good' : shared.length ? 'part' : 'bad',
+      html: g.a.map(x => shared.includes(x) ? `<span class="hit">${esc(x)}</span>` : esc(x)).join('<br>') }
+  ];
+}
+function rowEl(g, animate) {
+  const cells = compare(g, target);
+  const el = document.createElement('div');
+  el.className = 'row';
+  el.innerHTML = `<div class="cell name"><span>${esc(g.t)}</span>${g.o !== g.t ? `<small>${esc(g.o)}</small>` : ''}</div>` +
+    cells.map((c, i) => `<div class="cell ${c.cls}${animate ? ' anim' : ''}" data-label="${COLS[i]}" style="animation-delay:${i * 90}ms">${c.html}</div>`).join('');
+  return el;
+}
+
+/* ---------- statistiques ---------- */
+const emptyStats = () => ({ played:0, wins:0, total:0, streak:0, best:0, last:'' });
+function renderStats() {
+  const box = $('#stats');
+  box.hidden = mode === 'practice';
+  if (mode === 'practice') return;
+  const s = store.get(KEY('stats', mode), emptyStats()), day = todayKey();
+  const streak = s.last === day || s.last === dayOffset(day, -1) ? s.streak : 0;
+  box.innerHTML = [['Victoires', s.wins], ['Essais moy.', s.wins ? (s.total / s.wins).toFixed(1) : '–'], ['Série', streak], ['Meilleure série', s.best]]
+    .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+
+/* ---------- rendu ---------- */
+function wrongCount() { return guesses.filter(id => id !== target.id).length; }
+function render() {
+  $('#sub').textContent = SUBS[mode];
+  $('#note').textContent = mode === 'practice' ? '' : `Film n°${dayNumber(roundDay)} · nouveau film chaque jour à minuit (heure de Paris)`;
+  $('#modes').innerHTML = Object.entries(MODES).map(([k, v]) => `<button class="${k === mode ? 'active' : 'ghost'}" data-mode="${k}" aria-pressed="${k === mode}">${v}</button>`).join('');
+  renderStats();
+
+  const wrong = wrongCount();
+  const art = $('#art'), syn = $('#syn'), grid = $('#grid'), chips = $('#chips');
+  art.hidden = mode !== 'scene';
+  syn.hidden = mode !== 'synopsis';
+  grid.hidden = !(mode === 'daily' || mode === 'practice');
+  chips.hidden = !(mode === 'scene' || mode === 'synopsis');
+
+  if (mode === 'scene') {
+    const level = done ? 0 : Math.max(0, SCENE_LEVELS - wrong);
+    let img = art.querySelector('img');
+    if (!img || img.dataset.src !== target.b) {
+      art.innerHTML = `<img alt="Image du film mystère" data-src="${esc(target.b)}" src="${IMG}w780${esc(target.b)}"><div class="missing" hidden>Image indisponible</div>`;
+      img = art.querySelector('img');
+      img.onerror = () => { img.hidden = true; art.querySelector('.missing').hidden = false; };
+    }
+    img.style.filter = level ? `blur(${level * 2.5}px)` : 'none';
+    img.style.transform = level ? `scale(${1 + level * 0.012})` : 'none';
+  }
+  if (mode === 'synopsis') {
+    const shown = done ? target.s : steps[Math.min(wrong, steps.length - 1)];
+    const complete = done || wrong >= steps.length - 1;
+    syn.innerHTML = `${esc(shown)}${complete ? '' : '…'}<span class="dots">${done ? '' : `Indice ${Math.min(wrong + 1, steps.length)} sur ${steps.length}`}</span>`;
+  }
+  if (mode === 'scene' || mode === 'synopsis') {
+    chips.innerHTML = guesses.filter(id => id !== target.id).map(id => `<span class="chip">${esc(byId.get(id).t)}</span>`).join('');
+  }
+  if (mode === 'daily' || mode === 'practice') {
+    grid.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'row head';
+    head.innerHTML = `<div></div>` + COLS.map(c => `<div>${c}</div>`).join('');
+    if (guesses.length) grid.append(head);
+    for (const id of guesses.slice().reverse()) grid.append(rowEl(byId.get(id), id === guesses[guesses.length - 1] && lastAnimated !== guesses.length));
+    lastAnimated = guesses.length;
+  }
+
+  $('#q').disabled = done;
+  $('#giveup').hidden = done || mode === 'practice' && !guesses.length;
+  setStatus(done ? '' : mode === 'scene' ? `Netteté : ${Math.round(wrong / SCENE_LEVELS * 100)} %` : mode === 'synopsis' ? '' : `Essai n°${guesses.length + 1}`);
+  renderEnd();
+}
+let lastAnimated = 0;
+function setStatus(t) { $('#status').textContent = t; }
+
+let timer = null;
+function renderEnd() {
+  const end = $('#end');
+  clearInterval(timer);
+  if (!done) { end.innerHTML = ''; return; }
+  const n = guesses.length;
+  const verdict = won ? `Bravo ! Trouvé en ${n} essai${n > 1 ? 's' : ''}.` : 'Perdu… Le film mystère était :';
+  end.innerHTML = `<div class="end">
+    <div class="verdict">${verdict}</div>
+    ${target.p ? `<div><img alt="Affiche de ${esc(target.t)}" src="${IMG}w342${esc(target.p)}"></div>` : ''}
+    <div class="title">${esc(target.t)}</div>
+    <div class="meta">${target.o !== target.t ? esc(target.o) + ' · ' : ''}${target.y} · de ${target.d.map(esc).join(', ')} ·
+      <a href="https://www.themoviedb.org/movie/${target.id}?language=fr-FR" target="_blank" rel="noopener">Fiche TMDB</a></div>
+    <div class="btns">
+      ${mode === 'practice' ? '<button id="again">Nouvelle partie</button>' : '<button id="share">Copier le résultat</button>'}
+    </div>
+    ${mode === 'practice' ? '' : '<div class="next">Prochain film dans <b id="cd"></b></div>'}
+  </div>`;
+  if (mode === 'practice') $('#again').onclick = () => startRound();
+  else {
+    $('#share').onclick = share;
+    const tick = () => { const cd = $('#cd'); if (cd) cd.textContent = untilNext(); if (todayKey() !== roundDay) startRound(); };
+    tick();
+    timer = setInterval(tick, 1000);
+  }
+}
+
+function shareText() {
+  const n = guesses.length, head = `Clapdle ${MODES[mode]} n°${dayNumber(roundDay)} · ${won ? `${n} essai${n > 1 ? 's' : ''}` : 'raté'}`;
+  let body = '';
+  if (mode === 'daily') {
+    const e = { good:'🟩', part:'🟨', bad:'🟥' };
+    body = guesses.map(id => compare(byId.get(id), target).map(c => e[c.cls]).join('')).join('\n');
+  } else {
+    body = '🟥'.repeat(wrongCount()) + (won ? '🟩' : '');
+  }
+  return `${head}\n${body}\n${SITE}`;
+}
+async function share() {
+  const btn = $('#share'), text = shareText();
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copié !'; }
+  catch { prompt('Copiez votre résultat :', text); }
+  setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copier le résultat'; }, 1800);
+}
+
+/* ---------- partie ---------- */
+function save() {
+  if (mode === 'practice') return;
+  store.set(KEY('round', mode), { day: roundDay, id: target.id, guesses, done, won });
+}
+function startRound() {
+  roundDay = todayKey();
+  lastAnimated = 0;
+  if (mode === 'practice') {
+    target = randomMovie(target && target.id);
+    guesses = []; done = false; won = false;
+  } else {
+    target = targetFor(mode, roundDay);
+    const saved = store.get(KEY('round', mode), null);
+    if (saved && saved.day === roundDay && saved.id === target.id && saved.guesses.every(id => byId.has(id))) {
+      ({ guesses, done, won } = saved);
+      lastAnimated = guesses.length;
+    } else { guesses = []; done = false; won = false; }
+  }
+  steps = mode === 'synopsis' ? buildSteps(target) : [];
+  closeSugg();
+  render();
+}
+function finish(didWin) {
+  done = true; won = didWin;
+  if (mode !== 'practice') {
+    const s = store.get(KEY('stats', mode), emptyStats());
+    s.played++;
+    if (didWin) {
+      s.wins++; s.total += guesses.length;
+      s.streak = s.last === dayOffset(roundDay, -1) ? s.streak + 1 : 1;
+      s.best = Math.max(s.best, s.streak);
+      s.last = roundDay;
+    } else { s.streak = 0; }
+    store.set(KEY('stats', mode), s);
+  }
+  save();
+  render();
+}
+function guess(id) {
+  if (done) return;
+  if (guesses.includes(id)) { setStatus('Déjà proposé.'); return; }
+  guesses.push(id);
+  if (id === target.id) finish(true);
+  else { save(); render(); }
+}
+
+/* ---------- recherche ---------- */
+function search(raw) {
+  const q = norm(raw);
+  if (!q) return [];
+  const toks = q.split(' '), out = [];
+  for (const m of movies) {
+    if (guesses.includes(m.id)) continue;
+    const hay = m.nt + ' ' + m.no;
+    if (!toks.every(t => hay.includes(t))) continue;
+    const score = m.nt.startsWith(q) || m.no.startsWith(q) ? 0 : (' ' + hay).includes(' ' + q) ? 1 : 2;
+    out.push([score, m]);
+    if (out.length > 400) break;
+  }
+  return out.sort((a, b) => a[0] - b[0] || movies.indexOf(a[1]) - movies.indexOf(b[1])).slice(0, 8).map(x => x[1]);
+}
+const sugg = $('#sugg'), q = $('#q');
+function closeSugg() { sugg.hidden = true; items = []; sel = -1; }
+function showSugg() {
+  items = search(q.value); sel = -1;
+  if (!items.length) { sugg.hidden = true; return; }
+  sugg.innerHTML = items.map((m, i) => `<div role="option" data-i="${i}">${esc(m.t)} <small>(${m.y})${m.o !== m.t ? ' · ' + esc(m.o) : ''}</small></div>`).join('');
+  sugg.hidden = false;
+}
+function pick(m) { q.value = ''; closeSugg(); guess(m.id); }
+function highlight() { [...sugg.children].forEach((el, i) => el.classList.toggle('sel', i === sel)); }
+q.addEventListener('input', showSugg);
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && items.length) { sel = (sel + 1) % items.length; highlight(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && items.length) { sel = (sel - 1 + items.length) % items.length; highlight(); e.preventDefault(); }
+  else if (e.key === 'Enter' && items.length) { pick(items[sel < 0 ? 0 : sel]); e.preventDefault(); }
+  else if (e.key === 'Escape') closeSugg();
+});
+sugg.addEventListener('mousedown', e => { const el = e.target.closest('[data-i]'); if (el) { e.preventDefault(); pick(items[+el.dataset.i]); } });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) closeSugg(); });
+
+$('#modes').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || b.dataset.mode === mode) return;
+  mode = b.dataset.mode;
+  store.set('clapdle:v1:mode', mode);
+  startRound();
+});
+$('#giveup').addEventListener('click', () => {
+  if (mode !== 'practice' && !confirm('Abandonner et révéler le film ? Votre série sera remise à zéro.')) return;
+  finish(false);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && target && mode !== 'practice' && todayKey() !== roundDay) startRound(); });
+
+/* ---------- démarrage ---------- */
+(async function init() {
+  try {
+    const res = await fetch('movies.json');
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    movies = data.movies;
+    for (const m of movies) { m.nt = norm(m.t); m.no = norm(m.o); byId.set(m.id, m); }
+    sceneList = movies.filter(m => m.b).slice(0, SCENE_POOL);
+    synList = movies.filter(m => m.s).slice(0, SYN_POOL);
+    q.disabled = false;
+    startRound();
+  } catch (e) {
+    setStatus('Impossible de charger la liste des films. Rechargez la page.');
+  }
+})();
+</script>
 </body>
 </html>
