@@ -8,7 +8,7 @@ Jouer : https://axrk.github.io/clapdle/
 
 - **Quotidien** : un film par jour, identique pour tous, changement à minuit (heure de Paris).
 - **Entraînement** : parties illimitées dans chacun des trois modes (Classique, Scène, Synopsis), hors statistiques.
-- **Scène** : une image du film sans texte, floutée sur 20 niveaux. Chaque erreur l'éclaircit.
+- **Scène** : une image du film sans texte, floutée sur 10 niveaux. Chaque erreur l'éclaircit.
 - **Synopsis** : le résumé en français, révélé par paliers à chaque erreur. Les mots du titre sont masqués.
 - **Indices** : année, genres, réalisateur, pays, durée, et acteurs en commun (parmi les 8 premiers rôles de chaque film, affichés en vert).
 

@@ -130,7 +130,7 @@
 const IMG = 'https://image.tmdb.org/t/p/';
 const SITE = 'https://axrk.github.io/clapdle/';
 const START = '2026-12-24';                 // jour n°1
-const SCENE_LEVELS = 20, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
+const SCENE_LEVELS = 10, SCENE_POOL = 400, SYN_POOL = 500, SYN_MAX = 8;
 const MODES = { daily:'Classique', scene:'Scène', synopsis:'Synopsis' };
 const SUBS = {
   daily:'Devinez le film mystère parmi 1 500 classiques sortis entre 1910 et 1990.',
@@ -283,8 +283,8 @@ function render() {
       img = art.querySelector('img');
       img.onerror = () => { img.hidden = true; art.querySelector('.missing').hidden = false; };
     }
-    img.style.filter = level ? `blur(${level * 2.5}px)` : 'none';
-    img.style.transform = level ? `scale(${1 + level * 0.012})` : 'none';
+    img.style.filter = level ? `blur(${level * 5}px)` : 'none';
+    img.style.transform = level ? `scale(${1 + level * 0.024})` : 'none';
   }
   if (mode === 'synopsis') {
     const shown = done ? target.s : steps[Math.min(wrong, steps.length - 1)];
